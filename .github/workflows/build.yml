@@ -210,37 +210,56 @@ jobs:
                   float x, y, targetX, targetY, floorY, ladderTopY, stateTimer = 0f, delay = 0f, walkCycle = 0f;
               }
 
+              private final Paint bgPaint = new Paint();
+              private final Paint segGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Paint segFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Paint segStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint colonGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Paint colonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Paint workerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
               private final Paint ladderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Path tempPath = new Path();
+              private final Path segPath = new Path();
               private final RectF tempRect = new RectF();
               private final Handler handler = new Handler(Looper.getMainLooper());
               private final int[] displayedDigits = new int[4];
               private final boolean[][] activeSegments = new boolean[4][7];
               private final List<Worker> workers = new ArrayList<Worker>();
               private final int[] helmets = {
-                      Color.rgb(255, 193, 7), Color.rgb(255, 112, 67),
-                      Color.rgb(79, 195, 247), Color.rgb(239, 83, 80)
+                      Color.rgb(255, 204, 51), Color.rgb(255, 138, 76),
+                      Color.rgb(100, 210, 255), Color.rgb(255, 107, 107)
               };
 
               private long lastFrameMs = 0L, lastTapMs = 0L;
               private int lastMinute = -1;
               private boolean animating = false;
               private float viewW = 1280f, viewH = 720f;
-              private float digitW, digitH, segThick, startX, startY, digitGap, colonGap, floorY;
+              private float digitW, digitH, segThick, startX, startY, digitGap, colonGap, floorY, unit;
 
               public SegmentCrewView(Context context) {
                   super(context);
-                  segFillPaint.setColor(Color.WHITE);
+                  bgPaint.setColor(Color.rgb(7, 11, 10));
+
+                  segGlowPaint.setColor(Color.argb(58, 0, 230, 118));
+                  segGlowPaint.setStyle(Paint.Style.STROKE);
+                  segGlowPaint.setStrokeJoin(Paint.Join.ROUND);
+
+                  segFillPaint.setColor(Color.rgb(245, 255, 250));
                   segFillPaint.setStyle(Paint.Style.FILL);
-                  segStrokePaint.setColor(Color.rgb(0, 230, 118));
+
+                  segStrokePaint.setColor(Color.rgb(16, 224, 122));
                   segStrokePaint.setStyle(Paint.Style.STROKE);
-                  colonPaint.setColor(Color.WHITE);
-                  ladderPaint.setColor(Color.rgb(210, 180, 140));
+                  segStrokePaint.setStrokeJoin(Paint.Join.ROUND);
+
+                  colonGlowPaint.setColor(Color.argb(65, 0, 230, 118));
+                  colonGlowPaint.setStyle(Paint.Style.FILL);
+
+                  colonPaint.setColor(Color.rgb(245, 255, 250));
+                  colonPaint.setStyle(Paint.Style.FILL);
+
+                  ladderPaint.setColor(Color.rgb(214, 185, 145));
                   ladderPaint.setStyle(Paint.Style.STROKE);
+                  ladderPaint.setStrokeCap(Paint.Cap.ROUND);
+
                   syncCurrentTimeImmediate();
               }
 
@@ -288,17 +307,21 @@ jobs:
               protected void onSizeChanged(int w, int h, int oldw, int oldh) {
                   super.onSizeChanged(w, h, oldw, oldh);
                   viewW = w; viewH = h;
+                  float minSide = Math.min(w, h);
                   digitH = h * 0.56f;
-                  digitW = digitH * 0.54f;
-                  segThick = digitW * 0.19f;
+                  digitW = digitH * 0.56f;
+                  segThick = digitW * 0.18f;
                   digitGap = digitW * 0.22f;
                   colonGap = digitW * 0.48f;
                   float totalW = (digitW * 4f) + (digitGap * 2f) + colonGap;
                   startX = (w - totalW) * 0.5f;
-                  startY = (h - digitH) * 0.44f;
+                  startY = (h - digitH) * 0.43f;
                   floorY = startY + digitH + (h * 0.11f);
-                  segStrokePaint.setStrokeWidth(Math.max(2f, segThick * 0.12f));
-                  ladderPaint.setStrokeWidth(Math.max(2.5f, segThick * 0.16f));
+                  unit = Math.max(3.5f, minSide * 0.0115f);
+
+                  segStrokePaint.setStrokeWidth(Math.max(2f, segThick * 0.16f));
+                  segGlowPaint.setStrokeWidth(Math.max(7f, segThick * 0.58f));
+                  ladderPaint.setStrokeWidth(Math.max(2.5f, unit * 0.55f));
               }
 
               @Override
@@ -428,73 +451,163 @@ jobs:
               @Override
               protected void onDraw(Canvas canvas) {
                   super.onDraw(canvas);
-                  canvas.drawColor(Color.BLACK);
+                  canvas.drawRect(0f, 0f, viewW, viewH, bgPaint);
+
                   for (int d = 0; d < 4; d++) {
                       float dx = getDigitX(d);
-                      for (int s = 0; s < 7; s++) if (activeSegments[d][s]) drawSegment(canvas, dx, startY, s);
+                      for (int s = 0; s < 7; s++) {
+                          if (activeSegments[d][s]) drawSegment(canvas, dx, startY, s);
+                      }
                   }
+
                   if ((SystemClock.uptimeMillis() / 500L) % 2L == 0L) {
                       float cx = startX + (digitW * 2f) + digitGap + (colonGap * 0.5f);
-                      float r = segThick * 0.55f;
+                      float r = segThick * 0.52f;
+                      canvas.drawCircle(cx, startY + digitH * 0.30f, r * 1.65f, colonGlowPaint);
+                      canvas.drawCircle(cx, startY + digitH * 0.70f, r * 1.65f, colonGlowPaint);
                       canvas.drawCircle(cx, startY + digitH * 0.30f, r, colonPaint);
                       canvas.drawCircle(cx, startY + digitH * 0.70f, r, colonPaint);
                   }
-                  for (Worker wk : workers) if (!wk.done && wk.ladderPlaced) drawVerticalLadder(canvas, wk.targetX, wk.ladderTopY, wk.floorY);
-                  for (Worker wk : workers) if (!wk.done && wk.delay <= 0f) drawWorker(canvas, wk);
+
+                  for (Worker wk : workers) {
+                      if (!wk.done && wk.ladderPlaced) drawVerticalLadder(canvas, wk.targetX, wk.ladderTopY, wk.floorY);
+                  }
+                  for (Worker wk : workers) {
+                      if (!wk.done && wk.delay <= 0f) drawWorker(canvas, wk);
+                  }
+              }
+
+              private void buildSegmentPath(float dx, float dy, int s) {
+                  float t = segThick;
+                  float w = digitW;
+                  float h = digitH;
+                  float halfH = h * 0.5f;
+                  float bevel = t * 0.52f;
+                  float gap = t * 0.14f;
+
+                  segPath.reset();
+                  switch (s) {
+                      case 0: // A (üst)
+                          segPath.moveTo(dx + gap + bevel, dy + gap);
+                          segPath.lineTo(dx + w - gap - bevel, dy + gap);
+                          segPath.lineTo(dx + w - gap, dy + gap + bevel);
+                          segPath.lineTo(dx + w - t * 0.85f, dy + t);
+                          segPath.lineTo(dx + t * 0.85f, dy + t);
+                          segPath.lineTo(dx + gap, dy + gap + bevel);
+                          break;
+                      case 1: // B (sağ üst)
+                          segPath.moveTo(dx + w - gap, dy + gap + bevel);
+                          segPath.lineTo(dx + w - gap, dy + halfH - gap * 0.8f);
+                          segPath.lineTo(dx + w - t * 0.55f, dy + halfH - gap * 0.2f);
+                          segPath.lineTo(dx + w - t, dy + halfH - t * 0.45f);
+                          segPath.lineTo(dx + w - t, dy + t * 0.9f);
+                          segPath.lineTo(dx + w - gap - bevel, dy + gap);
+                          break;
+                      case 2: // C (sağ alt)
+                          segPath.moveTo(dx + w - t * 0.55f, dy + halfH + gap * 0.2f);
+                          segPath.lineTo(dx + w - gap, dy + halfH + gap * 0.8f);
+                          segPath.lineTo(dx + w - gap, dy + h - gap - bevel);
+                          segPath.lineTo(dx + w - gap - bevel, dy + h - gap);
+                          segPath.lineTo(dx + w - t, dy + h - t * 0.9f);
+                          segPath.lineTo(dx + w - t, dy + halfH + t * 0.45f);
+                          break;
+                      case 3: // D (alt)
+                          segPath.moveTo(dx + t * 0.85f, dy + h - t);
+                          segPath.lineTo(dx + w - t * 0.85f, dy + h - t);
+                          segPath.lineTo(dx + w - gap, dy + h - gap - bevel);
+                          segPath.lineTo(dx + w - gap - bevel, dy + h - gap);
+                          segPath.lineTo(dx + gap + bevel, dy + h - gap);
+                          segPath.lineTo(dx + gap, dy + h - gap - bevel);
+                          break;
+                      case 4: // E (sol alt)
+                          segPath.moveTo(dx + t * 0.55f, dy + halfH + gap * 0.2f);
+                          segPath.lineTo(dx + t, dy + halfH + t * 0.45f);
+                          segPath.lineTo(dx + t, dy + h - t * 0.9f);
+                          segPath.lineTo(dx + gap + bevel, dy + h - gap);
+                          segPath.lineTo(dx + gap, dy + h - gap - bevel);
+                          segPath.lineTo(dx + gap, dy + halfH + gap * 0.8f);
+                          break;
+                      case 5: // F (sol üst)
+                          segPath.moveTo(dx + gap + bevel, dy + gap);
+                          segPath.lineTo(dx + t, dy + t * 0.9f);
+                          segPath.lineTo(dx + t, dy + halfH - t * 0.45f);
+                          segPath.lineTo(dx + t * 0.55f, dy + halfH - gap * 0.2f);
+                          segPath.lineTo(dx + gap, dy + halfH - gap * 0.8f);
+                          segPath.lineTo(dx + gap, dy + gap + bevel);
+                          break;
+                      default: // G (orta)
+                          float mid = dy + halfH;
+                          float hThick = t * 0.48f;
+                          segPath.moveTo(dx + t * 0.85f, mid - hThick);
+                          segPath.lineTo(dx + w - t * 0.85f, mid - hThick);
+                          segPath.lineTo(dx + w - t * 0.52f, mid);
+                          segPath.lineTo(dx + w - t * 0.85f, mid + hThick);
+                          segPath.lineTo(dx + t * 0.85f, mid + hThick);
+                          segPath.lineTo(dx + t * 0.52f, mid);
+                          break;
+                  }
+                  segPath.close();
               }
 
               private void drawSegment(Canvas canvas, float dx, float dy, int s) {
-                  float t = segThick, w = digitW, h = digitH, halfH = h * 0.5f, pad = t * 0.14f;
-                  tempPath.reset();
-                  switch (s) {
-                      case 0: tempRect.set(dx + t * 0.6f, dy + pad, dx + w - t * 0.6f, dy + t); break;
-                      case 1: tempRect.set(dx + w - t, dy + t * 0.6f, dx + w - pad, dy + halfH - t * 0.25f); break;
-                      case 2: tempRect.set(dx + w - t, dy + halfH + t * 0.25f, dx + w - pad, dy + h - t * 0.6f); break;
-                      case 3: tempRect.set(dx + t * 0.6f, dy + h - t, dx + w - t * 0.6f, dy + h - pad); break;
-                      case 4: tempRect.set(dx + pad, dy + halfH + t * 0.25f, dx + t, dy + h - t * 0.6f); break;
-                      case 5: tempRect.set(dx + pad, dy + t * 0.6f, dx + t, dy + halfH - t * 0.25f); break;
-                      default: tempRect.set(dx + t * 0.6f, dy + halfH - t * 0.45f, dx + w - t * 0.6f, dy + halfH + t * 0.45f); break;
-                  }
-                  float rx = t * 0.28f;
-                  canvas.drawRoundRect(tempRect, rx, rx, segFillPaint);
-                  canvas.drawRoundRect(tempRect, rx, rx, segStrokePaint);
+                  buildSegmentPath(dx, dy, s);
+                  canvas.drawPath(segPath, segGlowPaint);
+                  canvas.drawPath(segPath, segFillPaint);
+                  canvas.drawPath(segPath, segStrokePaint);
               }
 
               private void drawVerticalLadder(Canvas canvas, float cx, float topY, float bottomY) {
-                  float halfW = Math.max(10f, segThick * 0.48f);
+                  float halfW = Math.max(9f, segThick * 0.44f);
                   canvas.drawLine(cx - halfW, topY, cx - halfW, bottomY, ladderPaint);
                   canvas.drawLine(cx + halfW, topY, cx + halfW, bottomY, ladderPaint);
-                  float step = Math.max(18f, segThick * 0.9f);
+                  float step = Math.max(16f, segThick * 0.85f);
                   for (float y = bottomY - step; y > topY + 4f; y -= step) {
                       canvas.drawLine(cx - halfW, y, cx + halfW, y, ladderPaint);
                   }
               }
 
               private void drawWorker(Canvas canvas, Worker wk) {
-                  float s = Math.max(3.5f, digitH * 0.011f);
-                  float legSwing = (float) Math.sin(wk.walkCycle) * s * 1.4f;
+                  float s = unit;
+                  float legSwing = (float) Math.sin(wk.walkCycle) * s * 1.2f;
                   float x = wk.x, y = wk.y;
+
+                  // Gölge
+                  workerPaint.setColor(Color.argb(90, 0, 230, 118));
+                  tempRect.set(x - s * 3.2f, y - s * 0.4f, x + s * 3.2f, y + s * 0.8f);
+                  canvas.drawOval(tempRect, workerPaint);
+
+                  // Baret & yüz
                   workerPaint.setColor(wk.helmetColor);
-                  canvas.drawRect(x - s * 2f, y - s * 11f, x + s * 2f, y - s * 8.5f, workerPaint);
+                  tempRect.set(x - s * 2.1f, y - s * 11.2f, x + s * 2.1f, y - s * 8.6f);
+                  canvas.drawRoundRect(tempRect, s * 0.8f, s * 0.8f, workerPaint);
                   workerPaint.setColor(Color.rgb(255, 224, 178));
-                  canvas.drawRect(x - s * 1.6f, y - s * 8.5f, x + s * 1.6f, y - s * 6.5f, workerPaint);
-                  workerPaint.setColor(Color.rgb(33, 150, 243));
-                  canvas.drawRect(x - s * 2f, y - s * 6.5f, x + s * 2f, y - s * 2.5f, workerPaint);
-                  workerPaint.setColor(Color.rgb(66, 66, 66));
+                  canvas.drawRect(x - s * 1.5f, y - s * 8.6f, x + s * 1.5f, y - s * 6.5f, workerPaint);
+
+                  // Tulum
+                  workerPaint.setColor(Color.rgb(38, 166, 154));
+                  tempRect.set(x - s * 2.1f, y - s * 6.5f, x + s * 2.1f, y - s * 2.5f);
+                  canvas.drawRoundRect(tempRect, s * 0.5f, s * 0.5f, workerPaint);
+
+                  // Bacaklar
+                  workerPaint.setColor(Color.rgb(55, 71, 79));
                   canvas.drawRect(x - s * 1.8f + legSwing * 0.4f, y - s * 2.5f, x - s * 0.3f + legSwing * 0.4f, y, workerPaint);
                   canvas.drawRect(x + s * 0.3f - legSwing * 0.4f, y - s * 2.5f, x + s * 1.8f - legSwing * 0.4f, y, workerPaint);
+
+                  // Omuzda yatay merdiven
                   if (!wk.ladderPlaced && (wk.state == STATE_ENTER_WITH_LADDER || wk.state == STATE_EXIT || wk.state == STATE_PACK_LADDER)) {
-                      float lx1 = x - s * 8f, lx2 = x + s * 8f, ly = y - s * 7.5f;
-                      canvas.drawLine(lx1, ly - s * 1.2f, lx2, ly - s * 1.2f, ladderPaint);
-                      canvas.drawLine(lx1, ly + s * 1.2f, lx2, ly + s * 1.2f, ladderPaint);
-                      for (float rx = lx1 + s * 2.5f; rx < lx2; rx += s * 3f) {
-                          canvas.drawLine(rx, ly - s * 1.2f, rx, ly + s * 1.2f, ladderPaint);
+                      float lx1 = x - s * 7.8f, lx2 = x + s * 7.8f, ly = y - s * 7.5f;
+                      canvas.drawLine(lx1, ly - s * 1.15f, lx2, ly - s * 1.15f, ladderPaint);
+                      canvas.drawLine(lx1, ly + s * 1.15f, lx2, ly + s * 1.15f, ladderPaint);
+                      for (float rx = lx1 + s * 2.4f; rx < lx2; rx += s * 2.9f) {
+                          canvas.drawLine(rx, ly - s * 1.15f, rx, ly + s * 1.15f, ladderPaint);
                       }
                   }
+
+                  // Taşınan segment çubuğu
                   if (wk.carryingBar) {
-                      tempRect.set(x - s * 4.5f, y - s * 13.5f, x + s * 4.5f, y - s * 11.5f);
-                      canvas.drawRoundRect(tempRect, s * 0.4f, s * 0.4f, segFillPaint);
-                      canvas.drawRoundRect(tempRect, s * 0.4f, s * 0.4f, segStrokePaint);
+                      tempRect.set(x - s * 4.4f, y - s * 13.8f, x + s * 4.4f, y - s * 11.7f);
+                      canvas.drawRoundRect(tempRect, s * 0.6f, s * 0.6f, segFillPaint);
+                      canvas.drawRoundRect(tempRect, s * 0.6f, s * 0.6f, segStrokePaint);
                   }
               }
           }
