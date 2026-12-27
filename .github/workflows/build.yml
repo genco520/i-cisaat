@@ -1,629 +1,156 @@
-name: Build SegmentCrew Android 4.2 APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
-
+name: APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - run: |
+          base64 -d > saat-projesi.zip <<'SON'
+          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
+          AwoAAAAAAHRnm10AAAAAAAAAAAAAAAAWABgAAAAAAAAAEADtQXsCAABhcHAvc3JjL21haW4vamF2
+          YS9jb20vVVQFAAO8CzFrdXgLAAEEAAAAAAQAAAAAUEsBAh4DCgAAAAAAdGebXQAAAAAAAAAAAAAA
+          ABwAGAAAAAAAAAAQAO1BywIAAGFwcC9zcmMvbWFpbi9qYXZhL2NvbS95dW51cy9VVAUAA7wLMWt1
+          eAsAAQQAAAAABAAAAABQSwECHgMKAAAAAAB0Z5tdAAAAAAAAAAAAAAAAIQAYAAAAAAAAABAA7UEh
+          AwAAYXBwL3NyYy9tYWluL2phdmEvY29tL3l1bnVzL3NhYXQvVVQFAAO8CzFrdXgLAAEEAAAAAAQA
+          AAAAUEsBAh4DFAAAAAgAdGebXeErUiX5EwAA9kMAADIAGAAAAAAAAQAAAKSBfAMAAGFwcC9zcmMv
+          bWFpbi9qYXZhL2NvbS95dW51cy9zYWF0L01haW5BY3Rpdml0eS5qYXZhVVQFAAO8CzFrdXgLAAEE
+          AAAAAAQAAAAAUEsBAh4DFAAAAAgAdGebXetDnqYtAQAAUwIAACAAGAAAAAAAAQAAAKSB4RcAAGFw
+          cC9zcmMvbWFpbi9BbmRyb2lkTWFuaWZlc3QueG1sVVQFAAO8CzFrdXgLAAEEAAAAAAQAAAAAUEsB
+          Ah4DFAAAAAgAdGebXaOQQUNtAAAAsQAAAA8AGAAAAAAAAQAAAKSBaBkAAHNldHRpbmdzLmdyYWRs
+          ZVVUBQADvAsxa3V4CwABBAAAAAAEAAAAAFBLBQYAAAAADAAMAEMEAAAeGgAAAAA=
+          SON
+          unzip -o saat-projesi.zip
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.2' }
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        run: |
-          set -e
-          export ANDROID_HOME="$RUNNER_TOOL_CACHE/android-sdk"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
-          unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
-          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
-            "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Generate Android 4.2 Project Files
-        run: |
-          set -e
-          mkdir -p app/src/main/java/com/segmentcrew/clock
-
-          cat <<'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "SegmentCrew"
-          include ':app'
-          EOF
-
-          cat <<'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.1.4' apply false
-          }
-          EOF
-
-          cat <<'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=false
-          android.enableJetifier=false
-          EOF
-
-          cat <<'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
-
-          android {
-              namespace 'com.segmentcrew.clock'
-              compileSdk 33
-
-              defaultConfig {
-                  applicationId "com.segmentcrew.clock"
-                  minSdk 17
-                  targetSdk 28
-                  versionCode 1
-                  versionName "1.0"
-              }
-
-              signingConfigs {
-                  debug {
-                      v1SigningEnabled true
-                      v2SigningEnabled true
-                  }
-              }
-
-              buildTypes {
-                  debug {
-                      signingConfig signingConfigs.debug
-                  }
-              }
-
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_1_8
-                  targetCompatibility JavaVersion.VERSION_1_8
-              }
-          }
-          EOF
-
-          cat <<'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application
-                  android:label="SegmentCrew"
-                  android:hardwareAccelerated="true"
-                  android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-                  <activity
-                      android:name=".MainActivity"
-                      android:screenOrientation="landscape"
-                      android:configChanges="orientation|keyboardHidden|screenSize"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat <<'EOF' > app/src/main/java/com/segmentcrew/clock/MainActivity.java
-          package com.segmentcrew.clock;
-
-          import android.app.Activity;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.view.View;
-          import android.view.Window;
-          import android.view.WindowManager;
-
-          public class MainActivity extends Activity {
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  requestWindowFeature(Window.FEATURE_NO_TITLE);
-                  getWindow().addFlags(
-                          WindowManager.LayoutParams.FLAG_FULLSCREEN |
-                          WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                  );
-                  setContentView(new SegmentCrewView(this));
-                  hideSystemUI();
-              }
-
-              @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) hideSystemUI();
-              }
-
-              private void hideSystemUI() {
-                  View decorView = getWindow().getDecorView();
-                  int flags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                          | View.SYSTEM_UI_FLAG_FULLSCREEN
-                          | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
-                  if (Build.VERSION.SDK_INT >= 19) {
-                      flags |= 0x00001000;
-                  }
-                  decorView.setSystemUiVisibility(flags);
-              }
-          }
-          EOF
-
-          cat <<'EOF' > app/src/main/java/com/segmentcrew/clock/SegmentCrewView.java
-          package com.segmentcrew.clock;
-
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.Path;
-          import android.graphics.RectF;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.os.SystemClock;
-          import android.view.MotionEvent;
-          import android.view.View;
-
-          import java.util.ArrayList;
-          import java.util.Calendar;
-          import java.util.List;
-
-          public class SegmentCrewView extends View {
-              private static final int[] DIGIT_MASKS = {
-                      0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F
-              };
-
-              private static final int STATE_ENTER_WITH_LADDER = 0;
-              private static final int STATE_PLACE_LADDER = 1;
-              private static final int STATE_CLIMB_UP = 2;
-              private static final int STATE_WORK = 3;
-              private static final int STATE_CLIMB_DOWN = 4;
-              private static final int STATE_PACK_LADDER = 5;
-              private static final int STATE_EXIT = 6;
-
-              private static class Worker {
-                  int digitIndex, segIndex, fromSide, state = STATE_ENTER_WITH_LADDER, helmetColor;
-                  boolean isAdd, ladderPlaced = false, carryingBar = false, done = false;
-                  float x, y, targetX, targetY, floorY, ladderTopY, stateTimer = 0f, delay = 0f, walkCycle = 0f;
-              }
-
-              private final Paint bgPaint = new Paint();
-              private final Paint segGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Paint segFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Paint segStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Paint colonGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Paint colonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Paint workerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Paint ladderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-              private final Path segPath = new Path();
-              private final RectF tempRect = new RectF();
-              private final Handler handler = new Handler(Looper.getMainLooper());
-              private final int[] displayedDigits = new int[4];
-              private final boolean[][] activeSegments = new boolean[4][7];
-              private final List<Worker> workers = new ArrayList<Worker>();
-              private final int[] helmets = {
-                      Color.rgb(255, 204, 51), Color.rgb(255, 138, 76),
-                      Color.rgb(100, 210, 255), Color.rgb(255, 107, 107)
-              };
-
-              private long lastFrameMs = 0L, lastTapMs = 0L;
-              private int lastMinute = -1;
-              private boolean animating = false;
-              private float viewW = 1280f, viewH = 720f;
-              private float digitW, digitH, segThick, startX, startY, digitGap, colonGap, floorY, unit;
-
-              public SegmentCrewView(Context context) {
-                  super(context);
-                  bgPaint.setColor(Color.rgb(7, 11, 10));
-
-                  segGlowPaint.setColor(Color.argb(58, 0, 230, 118));
-                  segGlowPaint.setStyle(Paint.Style.STROKE);
-                  segGlowPaint.setStrokeJoin(Paint.Join.ROUND);
-
-                  segFillPaint.setColor(Color.rgb(245, 255, 250));
-                  segFillPaint.setStyle(Paint.Style.FILL);
-
-                  segStrokePaint.setColor(Color.rgb(16, 224, 122));
-                  segStrokePaint.setStyle(Paint.Style.STROKE);
-                  segStrokePaint.setStrokeJoin(Paint.Join.ROUND);
-
-                  colonGlowPaint.setColor(Color.argb(65, 0, 230, 118));
-                  colonGlowPaint.setStyle(Paint.Style.FILL);
-
-                  colonPaint.setColor(Color.rgb(245, 255, 250));
-                  colonPaint.setStyle(Paint.Style.FILL);
-
-                  ladderPaint.setColor(Color.rgb(214, 185, 145));
-                  ladderPaint.setStyle(Paint.Style.STROKE);
-                  ladderPaint.setStrokeCap(Paint.Cap.ROUND);
-
-                  syncCurrentTimeImmediate();
-              }
-
-              private void syncCurrentTimeImmediate() {
-                  Calendar cal = Calendar.getInstance();
-                  int h = cal.get(Calendar.HOUR_OF_DAY);
-                  int m = cal.get(Calendar.MINUTE);
-                  displayedDigits[0] = h / 10; displayedDigits[1] = h % 10;
-                  displayedDigits[2] = m / 10; displayedDigits[3] = m % 10;
-                  lastMinute = m;
-                  for (int d = 0; d < 4; d++) {
-                      int mask = DIGIT_MASKS[displayedDigits[d]];
-                      for (int s = 0; s < 7; s++) activeSegments[d][s] = ((mask >> s) & 1) == 1;
-                  }
-              }
-
-              private final Runnable loopRunnable = new Runnable() {
-                  @Override
-                  public void run() {
-                      long now = SystemClock.uptimeMillis();
-                      if (lastFrameMs == 0L) lastFrameMs = now;
-                      float dt = (now - lastFrameMs) / 1000f;
-                      if (dt > 0.1f) dt = 0.033f;
-                      lastFrameMs = now;
-                      update(dt);
-                      invalidate();
-                      handler.postDelayed(this, 33L);
-                  }
-              };
-
-              @Override
-              protected void onAttachedToWindow() {
-                  super.onAttachedToWindow();
-                  lastFrameMs = SystemClock.uptimeMillis();
-                  handler.post(loopRunnable);
-              }
-
-              @Override
-              protected void onDetachedFromWindow() {
-                  handler.removeCallbacks(loopRunnable);
-                  super.onDetachedFromWindow();
-              }
-
-              @Override
-              protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-                  super.onSizeChanged(w, h, oldw, oldh);
-                  viewW = w; viewH = h;
-                  float minSide = Math.min(w, h);
-                  digitH = h * 0.56f;
-                  digitW = digitH * 0.56f;
-                  segThick = digitW * 0.18f;
-                  digitGap = digitW * 0.22f;
-                  colonGap = digitW * 0.48f;
-                  float totalW = (digitW * 4f) + (digitGap * 2f) + colonGap;
-                  startX = (w - totalW) * 0.5f;
-                  startY = (h - digitH) * 0.43f;
-                  floorY = startY + digitH + (h * 0.11f);
-                  unit = Math.max(3.5f, minSide * 0.0115f);
-
-                  segStrokePaint.setStrokeWidth(Math.max(2f, segThick * 0.16f));
-                  segGlowPaint.setStrokeWidth(Math.max(7f, segThick * 0.58f));
-                  ladderPaint.setStrokeWidth(Math.max(2.5f, unit * 0.55f));
-              }
-
-              @Override
-              public boolean onTouchEvent(MotionEvent event) {
-                  if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                      long now = SystemClock.uptimeMillis();
-                      if (now - lastTapMs < 400L && !animating) {
-                          Calendar cal = Calendar.getInstance();
-                          int h = cal.get(Calendar.HOUR_OF_DAY);
-                          int m = (cal.get(Calendar.MINUTE) + 1) % 60;
-                          startTransition(new int[]{h / 10, h % 10, m / 10, m % 10});
-                      }
-                      lastTapMs = now;
-                      return true;
-                  }
-                  return super.onTouchEvent(event);
-              }
-
-              private void update(float dt) {
-                  Calendar cal = Calendar.getInstance();
-                  int h = cal.get(Calendar.HOUR_OF_DAY);
-                  int m = cal.get(Calendar.MINUTE);
-                  if (!animating && m != lastMinute) {
-                      lastMinute = m;
-                      startTransition(new int[]{h / 10, h % 10, m / 10, m % 10});
-                  }
-                  if (!animating) return;
-
-                  float walkSpeed = viewW * 0.105f;
-                  float climbSpeed = digitH * 0.24f;
-                  boolean anyAlive = false;
-
-                  for (int i = 0; i < workers.size(); i++) {
-                      Worker wk = workers.get(i);
-                      if (wk.done) continue;
-                      anyAlive = true;
-                      if (wk.delay > 0f) { wk.delay -= dt; continue; }
-
-                      switch (wk.state) {
-                          case STATE_ENTER_WITH_LADDER:
-                              wk.walkCycle += dt * 7f;
-                              if (Math.abs(wk.targetX - wk.x) > 4f) wk.x += Math.signum(wk.targetX - wk.x) * walkSpeed * dt;
-                              else { wk.x = wk.targetX; wk.state = STATE_PLACE_LADDER; wk.stateTimer = 0.7f; }
-                              break;
-                          case STATE_PLACE_LADDER:
-                              wk.stateTimer -= dt;
-                              if (wk.stateTimer <= 0f) { wk.ladderPlaced = true; wk.state = STATE_CLIMB_UP; }
-                              break;
-                          case STATE_CLIMB_UP:
-                              wk.walkCycle += dt * 8f;
-                              if (wk.y > wk.targetY) wk.y -= climbSpeed * dt;
-                              else { wk.y = wk.targetY; wk.state = STATE_WORK; wk.stateTimer = 0.9f; }
-                              break;
-                          case STATE_WORK:
-                              wk.stateTimer -= dt;
-                              if (wk.stateTimer <= 0f) {
-                                  activeSegments[wk.digitIndex][wk.segIndex] = wk.isAdd;
-                                  wk.carryingBar = !wk.isAdd;
-                                  wk.state = STATE_CLIMB_DOWN;
-                              }
-                              break;
-                          case STATE_CLIMB_DOWN:
-                              wk.walkCycle += dt * 8f;
-                              if (wk.y < wk.floorY) wk.y += climbSpeed * dt;
-                              else { wk.y = wk.floorY; wk.state = STATE_PACK_LADDER; wk.stateTimer = 0.6f; }
-                              break;
-                          case STATE_PACK_LADDER:
-                              wk.stateTimer -= dt;
-                              if (wk.stateTimer <= 0f) { wk.ladderPlaced = false; wk.state = STATE_EXIT; }
-                              break;
-                          case STATE_EXIT:
-                              wk.walkCycle += dt * 7f;
-                              float exitX = (wk.fromSide < 0) ? -80f : viewW + 80f;
-                              wk.x += Math.signum(exitX - wk.x) * walkSpeed * dt;
-                              if (Math.abs(exitX - wk.x) < 12f) wk.done = true;
-                              break;
-                      }
-                  }
-                  if (!anyAlive) { workers.clear(); animating = false; }
-              }
-
-              private void startTransition(int[] nextDigits) {
-                  workers.clear();
-                  int spawnIndex = 0;
-                  for (int d = 0; d < 4; d++) {
-                      int nextMask = DIGIT_MASKS[nextDigits[d]];
-                      displayedDigits[d] = nextDigits[d];
-                      for (int s = 0; s < 7; s++) {
-                          boolean shouldBeOn = ((nextMask >> s) & 1) == 1;
-                          if (activeSegments[d][s] == shouldBeOn) continue;
-                          Worker wk = new Worker();
-                          wk.digitIndex = d; wk.segIndex = s; wk.isAdd = shouldBeOn; wk.carryingBar = shouldBeOn;
-                          wk.fromSide = (d < 2) ? -1 : 1;
-                          wk.x = (wk.fromSide < 0) ? -60f - (spawnIndex * 18f) : viewW + 60f + (spawnIndex * 18f);
-                          wk.floorY = floorY; wk.y = floorY;
-                          float[] segCenter = getSegmentCenter(d, s);
-                          wk.targetX = segCenter[0]; wk.targetY = segCenter[1];
-                          wk.ladderTopY = segCenter[1] - (segThick * 0.4f);
-                          wk.delay = spawnIndex * 1.15f;
-                          wk.helmetColor = helmets[spawnIndex % helmets.length];
-                          workers.add(wk);
-                          spawnIndex++;
-                      }
-                  }
-                  animating = !workers.isEmpty();
-              }
-
-              private float getDigitX(int digitIndex) {
-                  float x = startX + (digitIndex * (digitW + digitGap));
-                  if (digitIndex >= 2) x += (colonGap - digitGap);
-                  return x;
-              }
-
-              private float[] getSegmentCenter(int digitIndex, int segIndex) {
-                  float dx = getDigitX(digitIndex), dy = startY, halfH = digitH * 0.5f;
-                  switch (segIndex) {
-                      case 0: return new float[]{dx + digitW * 0.5f, dy + segThick * 0.5f};
-                      case 1: return new float[]{dx + digitW - segThick * 0.5f, dy + halfH * 0.5f};
-                      case 2: return new float[]{dx + digitW - segThick * 0.5f, dy + halfH + halfH * 0.5f};
-                      case 3: return new float[]{dx + digitW * 0.5f, dy + digitH - segThick * 0.5f};
-                      case 4: return new float[]{dx + segThick * 0.5f, dy + halfH + halfH * 0.5f};
-                      case 5: return new float[]{dx + segThick * 0.5f, dy + halfH * 0.5f};
-                      default: return new float[]{dx + digitW * 0.5f, dy + halfH};
-                  }
-              }
-
-              @Override
-              protected void onDraw(Canvas canvas) {
-                  super.onDraw(canvas);
-                  canvas.drawRect(0f, 0f, viewW, viewH, bgPaint);
-
-                  for (int d = 0; d < 4; d++) {
-                      float dx = getDigitX(d);
-                      for (int s = 0; s < 7; s++) {
-                          if (activeSegments[d][s]) drawSegment(canvas, dx, startY, s);
-                      }
-                  }
-
-                  if ((SystemClock.uptimeMillis() / 500L) % 2L == 0L) {
-                      float cx = startX + (digitW * 2f) + digitGap + (colonGap * 0.5f);
-                      float r = segThick * 0.52f;
-                      canvas.drawCircle(cx, startY + digitH * 0.30f, r * 1.65f, colonGlowPaint);
-                      canvas.drawCircle(cx, startY + digitH * 0.70f, r * 1.65f, colonGlowPaint);
-                      canvas.drawCircle(cx, startY + digitH * 0.30f, r, colonPaint);
-                      canvas.drawCircle(cx, startY + digitH * 0.70f, r, colonPaint);
-                  }
-
-                  for (Worker wk : workers) {
-                      if (!wk.done && wk.ladderPlaced) drawVerticalLadder(canvas, wk.targetX, wk.ladderTopY, wk.floorY);
-                  }
-                  for (Worker wk : workers) {
-                      if (!wk.done && wk.delay <= 0f) drawWorker(canvas, wk);
-                  }
-              }
-
-              private void buildSegmentPath(float dx, float dy, int s) {
-                  float t = segThick;
-                  float w = digitW;
-                  float h = digitH;
-                  float halfH = h * 0.5f;
-                  float bevel = t * 0.52f;
-                  float gap = t * 0.14f;
-
-                  segPath.reset();
-                  switch (s) {
-                      case 0: // A (üst)
-                          segPath.moveTo(dx + gap + bevel, dy + gap);
-                          segPath.lineTo(dx + w - gap - bevel, dy + gap);
-                          segPath.lineTo(dx + w - gap, dy + gap + bevel);
-                          segPath.lineTo(dx + w - t * 0.85f, dy + t);
-                          segPath.lineTo(dx + t * 0.85f, dy + t);
-                          segPath.lineTo(dx + gap, dy + gap + bevel);
-                          break;
-                      case 1: // B (sağ üst)
-                          segPath.moveTo(dx + w - gap, dy + gap + bevel);
-                          segPath.lineTo(dx + w - gap, dy + halfH - gap * 0.8f);
-                          segPath.lineTo(dx + w - t * 0.55f, dy + halfH - gap * 0.2f);
-                          segPath.lineTo(dx + w - t, dy + halfH - t * 0.45f);
-                          segPath.lineTo(dx + w - t, dy + t * 0.9f);
-                          segPath.lineTo(dx + w - gap - bevel, dy + gap);
-                          break;
-                      case 2: // C (sağ alt)
-                          segPath.moveTo(dx + w - t * 0.55f, dy + halfH + gap * 0.2f);
-                          segPath.lineTo(dx + w - gap, dy + halfH + gap * 0.8f);
-                          segPath.lineTo(dx + w - gap, dy + h - gap - bevel);
-                          segPath.lineTo(dx + w - gap - bevel, dy + h - gap);
-                          segPath.lineTo(dx + w - t, dy + h - t * 0.9f);
-                          segPath.lineTo(dx + w - t, dy + halfH + t * 0.45f);
-                          break;
-                      case 3: // D (alt)
-                          segPath.moveTo(dx + t * 0.85f, dy + h - t);
-                          segPath.lineTo(dx + w - t * 0.85f, dy + h - t);
-                          segPath.lineTo(dx + w - gap, dy + h - gap - bevel);
-                          segPath.lineTo(dx + w - gap - bevel, dy + h - gap);
-                          segPath.lineTo(dx + gap + bevel, dy + h - gap);
-                          segPath.lineTo(dx + gap, dy + h - gap - bevel);
-                          break;
-                      case 4: // E (sol alt)
-                          segPath.moveTo(dx + t * 0.55f, dy + halfH + gap * 0.2f);
-                          segPath.lineTo(dx + t, dy + halfH + t * 0.45f);
-                          segPath.lineTo(dx + t, dy + h - t * 0.9f);
-                          segPath.lineTo(dx + gap + bevel, dy + h - gap);
-                          segPath.lineTo(dx + gap, dy + h - gap - bevel);
-                          segPath.lineTo(dx + gap, dy + halfH + gap * 0.8f);
-                          break;
-                      case 5: // F (sol üst)
-                          segPath.moveTo(dx + gap + bevel, dy + gap);
-                          segPath.lineTo(dx + t, dy + t * 0.9f);
-                          segPath.lineTo(dx + t, dy + halfH - t * 0.45f);
-                          segPath.lineTo(dx + t * 0.55f, dy + halfH - gap * 0.2f);
-                          segPath.lineTo(dx + gap, dy + halfH - gap * 0.8f);
-                          segPath.lineTo(dx + gap, dy + gap + bevel);
-                          break;
-                      default: // G (orta)
-                          float mid = dy + halfH;
-                          float hThick = t * 0.48f;
-                          segPath.moveTo(dx + t * 0.85f, mid - hThick);
-                          segPath.lineTo(dx + w - t * 0.85f, mid - hThick);
-                          segPath.lineTo(dx + w - t * 0.52f, mid);
-                          segPath.lineTo(dx + w - t * 0.85f, mid + hThick);
-                          segPath.lineTo(dx + t * 0.85f, mid + hThick);
-                          segPath.lineTo(dx + t * 0.52f, mid);
-                          break;
-                  }
-                  segPath.close();
-              }
-
-              private void drawSegment(Canvas canvas, float dx, float dy, int s) {
-                  buildSegmentPath(dx, dy, s);
-                  canvas.drawPath(segPath, segGlowPaint);
-                  canvas.drawPath(segPath, segFillPaint);
-                  canvas.drawPath(segPath, segStrokePaint);
-              }
-
-              private void drawVerticalLadder(Canvas canvas, float cx, float topY, float bottomY) {
-                  float halfW = Math.max(9f, segThick * 0.44f);
-                  canvas.drawLine(cx - halfW, topY, cx - halfW, bottomY, ladderPaint);
-                  canvas.drawLine(cx + halfW, topY, cx + halfW, bottomY, ladderPaint);
-                  float step = Math.max(16f, segThick * 0.85f);
-                  for (float y = bottomY - step; y > topY + 4f; y -= step) {
-                      canvas.drawLine(cx - halfW, y, cx + halfW, y, ladderPaint);
-                  }
-              }
-
-              private void drawWorker(Canvas canvas, Worker wk) {
-                  float s = unit;
-                  float legSwing = (float) Math.sin(wk.walkCycle) * s * 1.2f;
-                  float x = wk.x, y = wk.y;
-
-                  // Gölge
-                  workerPaint.setColor(Color.argb(90, 0, 230, 118));
-                  tempRect.set(x - s * 3.2f, y - s * 0.4f, x + s * 3.2f, y + s * 0.8f);
-                  canvas.drawOval(tempRect, workerPaint);
-
-                  // Baret & yüz
-                  workerPaint.setColor(wk.helmetColor);
-                  tempRect.set(x - s * 2.1f, y - s * 11.2f, x + s * 2.1f, y - s * 8.6f);
-                  canvas.drawRoundRect(tempRect, s * 0.8f, s * 0.8f, workerPaint);
-                  workerPaint.setColor(Color.rgb(255, 224, 178));
-                  canvas.drawRect(x - s * 1.5f, y - s * 8.6f, x + s * 1.5f, y - s * 6.5f, workerPaint);
-
-                  // Tulum
-                  workerPaint.setColor(Color.rgb(38, 166, 154));
-                  tempRect.set(x - s * 2.1f, y - s * 6.5f, x + s * 2.1f, y - s * 2.5f);
-                  canvas.drawRoundRect(tempRect, s * 0.5f, s * 0.5f, workerPaint);
-
-                  // Bacaklar
-                  workerPaint.setColor(Color.rgb(55, 71, 79));
-                  canvas.drawRect(x - s * 1.8f + legSwing * 0.4f, y - s * 2.5f, x - s * 0.3f + legSwing * 0.4f, y, workerPaint);
-                  canvas.drawRect(x + s * 0.3f - legSwing * 0.4f, y - s * 2.5f, x + s * 1.8f - legSwing * 0.4f, y, workerPaint);
-
-                  // Omuzda yatay merdiven
-                  if (!wk.ladderPlaced && (wk.state == STATE_ENTER_WITH_LADDER || wk.state == STATE_EXIT || wk.state == STATE_PACK_LADDER)) {
-                      float lx1 = x - s * 7.8f, lx2 = x + s * 7.8f, ly = y - s * 7.5f;
-                      canvas.drawLine(lx1, ly - s * 1.15f, lx2, ly - s * 1.15f, ladderPaint);
-                      canvas.drawLine(lx1, ly + s * 1.15f, lx2, ly + s * 1.15f, ladderPaint);
-                      for (float rx = lx1 + s * 2.4f; rx < lx2; rx += s * 2.9f) {
-                          canvas.drawLine(rx, ly - s * 1.15f, rx, ly + s * 1.15f, ladderPaint);
-                      }
-                  }
-
-                  // Taşınan segment çubuğu
-                  if (wk.carryingBar) {
-                      tempRect.set(x - s * 4.4f, y - s * 13.8f, x + s * 4.4f, y - s * 11.7f);
-                      canvas.drawRoundRect(tempRect, s * 0.6f, s * 0.6f, segFillPaint);
-                      canvas.drawRoundRect(tempRect, s * 0.6f, s * 0.6f, segStrokePaint);
-                  }
-              }
-          }
-          EOF
-
-      - name: Build APK
-        run: |
-          set -e
-          curl -fsSL https://services.gradle.org/distributions/gradle-8.2-bin.zip -o /tmp/gradle-8.2-bin.zip
-          unzip -q /tmp/gradle-8.2-bin.zip -d /tmp/gradle-dist
-          /tmp/gradle-dist/gradle-8.2/bin/gradle wrapper --gradle-version 8.2 --distribution-type bin --no-daemon
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace --no-daemon
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SegmentCrew-Android42-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: duvar-saati
+          path: app/build/outputs/apk/debug/app-debug.apk
