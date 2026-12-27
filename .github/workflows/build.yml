@@ -1,0 +1,499 @@
+name: Build SegmentCrew Android 4.2 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Generate Android 4.2 Project Files
+        run: |
+          mkdir -p app/src/main/java/com/segmentcrew/clock
+
+          cat <<'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SegmentCrew"
+          include ':app'
+          EOF
+
+          cat <<'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.1.4' apply false
+          }
+          EOF
+
+          cat <<'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=false
+          android.enableJetifier=false
+          EOF
+
+          cat <<'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.segmentcrew.clock'
+              compileSdk 33
+
+              defaultConfig {
+                  applicationId "com.segmentcrew.clock"
+                  minSdk 17
+                  targetSdk 28
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              signingConfigs {
+                  debug {
+                      v1SigningEnabled true
+                      v2SigningEnabled true
+                  }
+              }
+
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.debug
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+          EOF
+
+          cat <<'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:label="SegmentCrew"
+                  android:hardwareAccelerated="true"
+                  android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+                  <activity
+                      android:name=".MainActivity"
+                      android:screenOrientation="landscape"
+                      android:configChanges="orientation|keyboardHidden|screenSize"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat <<'EOF' > app/src/main/java/com/segmentcrew/clock/MainActivity.java
+          package com.segmentcrew.clock;
+
+          import android.app.Activity;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.Window;
+          import android.view.WindowManager;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  requestWindowFeature(Window.FEATURE_NO_TITLE);
+                  getWindow().addFlags(
+                          WindowManager.LayoutParams.FLAG_FULLSCREEN |
+                          WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                  );
+                  setContentView(new SegmentCrewView(this));
+                  hideSystemUI();
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) hideSystemUI();
+              }
+
+              private void hideSystemUI() {
+                  View decorView = getWindow().getDecorView();
+                  int flags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+                  if (Build.VERSION.SDK_INT >= 19) {
+                      flags |= 0x00001000;
+                  }
+                  decorView.setSystemUiVisibility(flags);
+              }
+          }
+          EOF
+
+          cat <<'EOF' > app/src/main/java/com/segmentcrew/clock/SegmentCrewView.java
+          package com.segmentcrew.clock;
+
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.Path;
+          import android.graphics.RectF;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.SystemClock;
+          import android.view.MotionEvent;
+          import android.view.View;
+
+          import java.util.ArrayList;
+          import java.util.Calendar;
+          import java.util.List;
+
+          public class SegmentCrewView extends View {
+              private static final int[] DIGIT_MASKS = {
+                      0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F
+              };
+
+              private static final int STATE_ENTER_WITH_LADDER = 0;
+              private static final int STATE_PLACE_LADDER = 1;
+              private static final int STATE_CLIMB_UP = 2;
+              private static final int STATE_WORK = 3;
+              private static final int STATE_CLIMB_DOWN = 4;
+              private static final int STATE_PACK_LADDER = 5;
+              private static final int STATE_EXIT = 6;
+
+              private static class Worker {
+                  int digitIndex, segIndex, fromSide, state = STATE_ENTER_WITH_LADDER, helmetColor;
+                  boolean isAdd, ladderPlaced = false, carryingBar = false, done = false;
+                  float x, y, targetX, targetY, floorY, ladderTopY, stateTimer = 0f, delay = 0f, walkCycle = 0f;
+              }
+
+              private final Paint segFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint segStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint colonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint workerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Paint ladderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+              private final Path tempPath = new Path();
+              private final RectF tempRect = new RectF();
+              private final Handler handler = new Handler(Looper.getMainLooper());
+              private final int[] displayedDigits = new int[4];
+              private final boolean[][] activeSegments = new boolean[4][7];
+              private final List<Worker> workers = new ArrayList<Worker>();
+              private final int[] helmets = {
+                      Color.rgb(255, 193, 7), Color.rgb(255, 112, 67),
+                      Color.rgb(79, 195, 247), Color.rgb(239, 83, 80)
+              };
+
+              private long lastFrameMs = 0L, lastTapMs = 0L;
+              private int lastMinute = -1;
+              private boolean animating = false;
+              private float viewW = 1280f, viewH = 720f;
+              private float digitW, digitH, segThick, startX, startY, digitGap, colonGap, floorY;
+
+              public SegmentCrewView(Context context) {
+                  super(context);
+                  segFillPaint.setColor(Color.WHITE);
+                  segFillPaint.setStyle(Paint.Style.FILL);
+                  segStrokePaint.setColor(Color.rgb(0, 230, 118));
+                  segStrokePaint.setStyle(Paint.Style.STROKE);
+                  colonPaint.setColor(Color.WHITE);
+                  ladderPaint.setColor(Color.rgb(210, 180, 140));
+                  ladderPaint.setStyle(Paint.Style.STROKE);
+                  syncCurrentTimeImmediate();
+              }
+
+              private void syncCurrentTimeImmediate() {
+                  Calendar cal = Calendar.getInstance();
+                  int h = cal.get(Calendar.HOUR_OF_DAY);
+                  int m = cal.get(Calendar.MINUTE);
+                  displayedDigits[0] = h / 10; displayedDigits[1] = h % 10;
+                  displayedDigits[2] = m / 10; displayedDigits[3] = m % 10;
+                  lastMinute = m;
+                  for (int d = 0; d < 4; d++) {
+                      int mask = DIGIT_MASKS[displayedDigits[d]];
+                      for (int s = 0; s < 7; s++) activeSegments[d][s] = ((mask >> s) & 1) == 1;
+                  }
+              }
+
+              private final Runnable loopRunnable = new Runnable() {
+                  @Override
+                  public void run() {
+                      long now = SystemClock.uptimeMillis();
+                      if (lastFrameMs == 0L) lastFrameMs = now;
+                      float dt = (now - lastFrameMs) / 1000f;
+                      if (dt > 0.1f) dt = 0.033f;
+                      lastFrameMs = now;
+                      update(dt);
+                      invalidate();
+                      handler.postDelayed(this, 33L);
+                  }
+              };
+
+              @Override
+              protected void onAttachedToWindow() {
+                  super.onAttachedToWindow();
+                  lastFrameMs = SystemClock.uptimeMillis();
+                  handler.post(loopRunnable);
+              }
+
+              @Override
+              protected void onDetachedFromWindow() {
+                  handler.removeCallbacks(loopRunnable);
+                  super.onDetachedFromWindow();
+              }
+
+              @Override
+              protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+                  super.onSizeChanged(w, h, oldw, oldh);
+                  viewW = w; viewH = h;
+                  digitH = h * 0.56f;
+                  digitW = digitH * 0.54f;
+                  segThick = digitW * 0.19f;
+                  digitGap = digitW * 0.22f;
+                  colonGap = digitW * 0.48f;
+                  float totalW = (digitW * 4f) + (digitGap * 2f) + colonGap;
+                  startX = (w - totalW) * 0.5f;
+                  startY = (h - digitH) * 0.44f;
+                  floorY = startY + digitH + (h * 0.11f);
+                  segStrokePaint.setStrokeWidth(Math.max(2f, segThick * 0.12f));
+                  ladderPaint.setStrokeWidth(Math.max(2.5f, segThick * 0.16f));
+              }
+
+              @Override
+              public boolean onTouchEvent(MotionEvent event) {
+                  if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                      long now = SystemClock.uptimeMillis();
+                      if (now - lastTapMs < 400L && !animating) {
+                          Calendar cal = Calendar.getInstance();
+                          int h = cal.get(Calendar.HOUR_OF_DAY);
+                          int m = (cal.get(Calendar.MINUTE) + 1) % 60;
+                          startTransition(new int[]{h / 10, h % 10, m / 10, m % 10});
+                      }
+                      lastTapMs = now;
+                      return true;
+                  }
+                  return super.onTouchEvent(event);
+              }
+
+              private void update(float dt) {
+                  Calendar cal = Calendar.getInstance();
+                  int h = cal.get(Calendar.HOUR_OF_DAY);
+                  int m = cal.get(Calendar.MINUTE);
+                  if (!animating && m != lastMinute) {
+                      lastMinute = m;
+                      startTransition(new int[]{h / 10, h % 10, m / 10, m % 10});
+                  }
+                  if (!animating) return;
+
+                  float walkSpeed = viewW * 0.105f;
+                  float climbSpeed = digitH * 0.24f;
+                  boolean anyAlive = false;
+
+                  for (int i = 0; i < workers.size(); i++) {
+                      Worker wk = workers.get(i);
+                      if (wk.done) continue;
+                      anyAlive = true;
+                      if (wk.delay > 0f) { wk.delay -= dt; continue; }
+
+                      switch (wk.state) {
+                          case STATE_ENTER_WITH_LADDER:
+                              wk.walkCycle += dt * 7f;
+                              if (Math.abs(wk.targetX - wk.x) > 4f) wk.x += Math.signum(wk.targetX - wk.x) * walkSpeed * dt;
+                              else { wk.x = wk.targetX; wk.state = STATE_PLACE_LADDER; wk.stateTimer = 0.7f; }
+                              break;
+                          case STATE_PLACE_LADDER:
+                              wk.stateTimer -= dt;
+                              if (wk.stateTimer <= 0f) { wk.ladderPlaced = true; wk.state = STATE_CLIMB_UP; }
+                              break;
+                          case STATE_CLIMB_UP:
+                              wk.walkCycle += dt * 8f;
+                              if (wk.y > wk.targetY) wk.y -= climbSpeed * dt;
+                              else { wk.y = wk.targetY; wk.state = STATE_WORK; wk.stateTimer = 0.9f; }
+                              break;
+                          case STATE_WORK:
+                              wk.stateTimer -= dt;
+                              if (wk.stateTimer <= 0f) {
+                                  activeSegments[wk.digitIndex][wk.segIndex] = wk.isAdd;
+                                  wk.carryingBar = !wk.isAdd;
+                                  wk.state = STATE_CLIMB_DOWN;
+                              }
+                              break;
+                          case STATE_CLIMB_DOWN:
+                              wk.walkCycle += dt * 8f;
+                              if (wk.y < wk.floorY) wk.y += climbSpeed * dt;
+                              else { wk.y = wk.floorY; wk.state = STATE_PACK_LADDER; wk.stateTimer = 0.6f; }
+                              break;
+                          case STATE_PACK_LADDER:
+                              wk.stateTimer -= dt;
+                              if (wk.stateTimer <= 0f) { wk.ladderPlaced = false; wk.state = STATE_EXIT; }
+                              break;
+                          case STATE_EXIT:
+                              wk.walkCycle += dt * 7f;
+                              float exitX = (wk.fromSide < 0) ? -80f : viewW + 80f;
+                              wk.x += Math.signum(exitX - wk.x) * walkSpeed * dt;
+                              if (Math.abs(exitX - wk.x) < 12f) wk.done = true;
+                              break;
+                      }
+                  }
+                  if (!anyAlive) { workers.clear(); animating = false; }
+              }
+
+              private void startTransition(int[] nextDigits) {
+                  workers.clear();
+                  int spawnIndex = 0;
+                  for (int d = 0; d < 4; d++) {
+                      int nextMask = DIGIT_MASKS[nextDigits[d]];
+                      displayedDigits[d] = nextDigits[d];
+                      for (int s = 0; s < 7; s++) {
+                          boolean shouldBeOn = ((nextMask >> s) & 1) == 1;
+                          if (activeSegments[d][s] == shouldBeOn) continue;
+                          Worker wk = new Worker();
+                          wk.digitIndex = d; wk.segIndex = s; wk.isAdd = shouldBeOn; wk.carryingBar = shouldBeOn;
+                          wk.fromSide = (d < 2) ? -1 : 1;
+                          wk.x = (wk.fromSide < 0) ? -60f - (spawnIndex * 18f) : viewW + 60f + (spawnIndex * 18f);
+                          wk.floorY = floorY; wk.y = floorY;
+                          float[] segCenter = getSegmentCenter(d, s);
+                          wk.targetX = segCenter[0]; wk.targetY = segCenter[1];
+                          wk.ladderTopY = segCenter[1] - (segThick * 0.4f);
+                          wk.delay = spawnIndex * 1.15f;
+                          wk.helmetColor = helmets[spawnIndex % helmets.length];
+                          workers.add(wk);
+                          spawnIndex++;
+                      }
+                  }
+                  animating = !workers.isEmpty();
+              }
+
+              private float getDigitX(int digitIndex) {
+                  float x = startX + (digitIndex * (digitW + digitGap));
+                  if (digitIndex >= 2) x += (colonGap - digitGap);
+                  return x;
+              }
+
+              private float[] getSegmentCenter(int digitIndex, int segIndex) {
+                  float dx = getDigitX(digitIndex), dy = startY, halfH = digitH * 0.5f;
+                  switch (segIndex) {
+                      case 0: return new float[]{dx + digitW * 0.5f, dy + segThick * 0.5f};
+                      case 1: return new float[]{dx + digitW - segThick * 0.5f, dy + halfH * 0.5f};
+                      case 2: return new float[]{dx + digitW - segThick * 0.5f, dy + halfH + halfH * 0.5f};
+                      case 3: return new float[]{dx + digitW * 0.5f, dy + digitH - segThick * 0.5f};
+                      case 4: return new float[]{dx + segThick * 0.5f, dy + halfH + halfH * 0.5f};
+                      case 5: return new float[]{dx + segThick * 0.5f, dy + halfH * 0.5f};
+                      default: return new float[]{dx + digitW * 0.5f, dy + halfH};
+                  }
+              }
+
+              @Override
+              protected void onDraw(Canvas canvas) {
+                  super.onDraw(canvas);
+                  canvas.drawColor(Color.BLACK);
+                  for (int d = 0; d < 4; d++) {
+                      float dx = getDigitX(d);
+                      for (int s = 0; s < 7; s++) if (activeSegments[d][s]) drawSegment(canvas, dx, startY, s);
+                  }
+                  if ((SystemClock.uptimeMillis() / 500L) % 2L == 0L) {
+                      float cx = startX + (digitW * 2f) + digitGap + (colonGap * 0.5f);
+                      float r = segThick * 0.55f;
+                      canvas.drawCircle(cx, startY + digitH * 0.30f, r, colonPaint);
+                      canvas.drawCircle(cx, startY + digitH * 0.70f, r, colonPaint);
+                  }
+                  for (Worker wk : workers) if (!wk.done && wk.ladderPlaced) drawVerticalLadder(canvas, wk.targetX, wk.ladderTopY, wk.floorY);
+                  for (Worker wk : workers) if (!wk.done && wk.delay <= 0f) drawWorker(canvas, wk);
+              }
+
+              private void drawSegment(Canvas canvas, float dx, float dy, int s) {
+                  float t = segThick, w = digitW, h = digitH, halfH = h * 0.5f, pad = t * 0.14f;
+                  tempPath.reset();
+                  switch (s) {
+                      case 0: tempRect.set(dx + t * 0.6f, dy + pad, dx + w - t * 0.6f, dy + t); break;
+                      case 1: tempRect.set(dx + w - t, dy + t * 0.6f, dx + w - pad, dy + halfH - t * 0.25f); break;
+                      case 2: tempRect.set(dx + w - t, dy + halfH + t * 0.25f, dx + w - pad, dy + h - t * 0.6f); break;
+                      case 3: tempRect.set(dx + t * 0.6f, dy + h - t, dx + w - t * 0.6f, dy + h - pad); break;
+                      case 4: tempRect.set(dx + pad, dy + halfH + t * 0.25f, dx + t, dy + h - t * 0.6f); break;
+                      case 5: tempRect.set(dx + pad, dy + t * 0.6f, dx + t, dy + halfH - t * 0.25f); break;
+                      default: tempRect.set(dx + t * 0.6f, dy + halfH - t * 0.45f, dx + w - t * 0.6f, dy + halfH + t * 0.45f); break;
+                  }
+                  float rx = t * 0.28f;
+                  canvas.drawRoundRect(tempRect, rx, rx, segFillPaint);
+                  canvas.drawRoundRect(tempRect, rx, rx, segStrokePaint);
+              }
+
+              private void drawVerticalLadder(Canvas canvas, float cx, float topY, float bottomY) {
+                  float halfW = Math.max(10f, segThick * 0.48f);
+                  canvas.drawLine(cx - halfW, topY, cx - halfW, bottomY, ladderPaint);
+                  canvas.drawLine(cx + halfW, topY, cx + halfW, bottomY, ladderPaint);
+                  float step = Math.max(18f, segThick * 0.9f);
+                  for (float y = bottomY - step; y > topY + 4f; y -= step) {
+                      canvas.drawLine(cx - halfW, y, cx + halfW, y, ladderPaint);
+                  }
+              }
+
+              private void drawWorker(Canvas canvas, Worker wk) {
+                  float s = Math.max(3.5f, digitH * 0.011f);
+                  float legSwing = (float) Math.sin(wk.walkCycle) * s * 1.4f;
+                  float x = wk.x, y = wk.y;
+                  workerPaint.setColor(wk.helmetColor);
+                  canvas.drawRect(x - s * 2f, y - s * 11f, x + s * 2f, y - s * 8.5f, workerPaint);
+                  workerPaint.setColor(Color.rgb(255, 224, 178));
+                  canvas.drawRect(x - s * 1.6f, y - s * 8.5f, x + s * 1.6f, y - s * 6.5f, workerPaint);
+                  workerPaint.setColor(Color.rgb(33, 150, 243));
+                  canvas.drawRect(x - s * 2f, y - s * 6.5f, x + s * 2f, y - s * 2.5f, workerPaint);
+                  workerPaint.setColor(Color.rgb(66, 66, 66));
+                  canvas.drawRect(x - s * 1.8f + legSwing * 0.4f, y - s * 2.5f, x - s * 0.3f + legSwing * 0.4f, y, workerPaint);
+                  canvas.drawRect(x + s * 0.3f - legSwing * 0.4f, y - s * 2.5f, x + s * 1.8f - legSwing * 0.4f, y, workerPaint);
+                  if (!wk.ladderPlaced && (wk.state == STATE_ENTER_WITH_LADDER || wk.state == STATE_EXIT || wk.state == STATE_PACK_LADDER)) {
+                      float lx1 = x - s * 8f, lx2 = x + s * 8f, ly = y - s * 7.5f;
+                      canvas.drawLine(lx1, ly - s * 1.2f, lx2, ly - s * 1.2f, ladderPaint);
+                      canvas.drawLine(lx1, ly + s * 1.2f, lx2, ly + s * 1.2f, ladderPaint);
+                      for (float rx = lx1 + s * 2.5f; rx < lx2; rx += s * 3f) {
+                          canvas.drawLine(rx, ly - s * 1.2f, rx, ly + s * 1.2f, ladderPaint);
+                      }
+                  }
+                  if (wk.carryingBar) {
+                      tempRect.set(x - s * 4.5f, y - s * 13.5f, x + s * 4.5f, y - s * 11.5f);
+                      canvas.drawRoundRect(tempRect, s * 0.4f, s * 0.4f, segFillPaint);
+                      canvas.drawRoundRect(tempRect, s * 0.4f, s * 0.4f, segStrokePaint);
+                  }
+              }
+          }
+          EOF
+
+      - name: Create Gradle Wrapper & Build APK
+        run: |
+          gradle wrapper --gradle-version 8.2 --distribution-type bin
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SegmentCrew-Android42-APK
+          path: app/build/outputs/apk/debug/*.apk
